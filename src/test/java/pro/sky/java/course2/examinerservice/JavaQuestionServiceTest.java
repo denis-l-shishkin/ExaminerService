@@ -8,20 +8,31 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pro.sky.java.course2.examinerservice.domain.Question;
+import pro.sky.java.course2.examinerservice.repository.JavaQuestionRepository;
+import pro.sky.java.course2.examinerservice.repository.QuestionRepository;
 import pro.sky.java.course2.examinerservice.service.JavaQuestionService;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class JavaQuestionServiceTest {
 
+    @Mock
+    private QuestionRepository questionRepository;
+
+    @InjectMocks
     private JavaQuestionService javaQuestionService;
+
     private Question question1;
     private Question question2;
     private Question question3;
@@ -29,26 +40,31 @@ public class JavaQuestionServiceTest {
 
     @BeforeEach
     void setUp() {
-        javaQuestionService = new JavaQuestionService();
+        //javaQuestionService = new JavaQuestionService();
 
-        question1 = new Question("Вопрос1", "Ответ1");
-        question2 = new Question("Вопрос2", "Ответ2");
-        question3 = new Question("Вопрос3", "Ответ3");
-        question4 = new Question("Вопрос21", "Ответ2");
+        question1 = new Question("QJava1", "AJava1");
+        question2 = new Question("QJava2", "AJava2");
+        question3 = new Question("QJava3", "AJava3");
+        question4 = new Question("QJava21", "AJava2");
     }
 
     @Test
     void whenAddQuestionObject_thenCorrectAddQuestion() {
+        when(questionRepository.add(question1)).thenReturn(question1);
+
         Question result = javaQuestionService.add(question1);
 
         assertEquals(question1, result);
-        assertTrue(javaQuestionService.getAll().contains(question1));
+        verify(questionRepository, times(1)).add(question1);
+        //assertTrue(javaQuestionService.getAll().contains(question1));
     }
 
     @ParameterizedTest
     @MethodSource("sourceInvalidQuestionObjects")
     void whenAddQuestionObjectIsNullOrIsBlank_thenThrowException(Question question, Class<? extends Exception> exceptionClass) {
         assertThrows(exceptionClass, () -> javaQuestionService.add(question));
+
+        verify(questionRepository, never()).add(any());
     }
 
     private static Stream<Arguments> sourceInvalidQuestionObjects() {
@@ -65,18 +81,21 @@ public class JavaQuestionServiceTest {
 
     @Test
     void whenAddQuestionWithStrings_thenAddQuestion() {
-        Question result = javaQuestionService.add("Вопрос1", "Ответ1");
+        when(questionRepository.add("QJava1", "AJava1")).thenReturn(question1);
+
+        Question result = javaQuestionService.add("QJava1", "AJava1");
 
         assertNotNull(result);
-        assertEquals("Вопрос1", result.getQuestion());
-        assertEquals("Ответ1", result.getAnswer());
-        assertTrue(javaQuestionService.getAll().contains(result));
+        assertEquals("QJava1", result.getQuestion());
+        assertEquals("AJava1", result.getAnswer());
+        verify(questionRepository, times(1)).add("QJava1", "AJava1");
     }
 
     @ParameterizedTest
     @MethodSource("sourceInvalidStrings")
     void whenAddQuestionWithStringsIsNullOrIsBlank_thenThrowException(String question, String answer) {
         assertThrows(IllegalArgumentException.class, () -> javaQuestionService.add(question, answer));
+        verify(questionRepository, never()).add(any());
     }
 
     private static Stream<Arguments> sourceInvalidStrings() {
@@ -92,90 +111,94 @@ public class JavaQuestionServiceTest {
 
     @Test
     void whenRemoveQuestion_thenRemoveExistingQuestion() {
-        javaQuestionService.add(question1);
-        javaQuestionService.add(question2);
-        javaQuestionService.add(question3);
+        when(questionRepository.remove(question1)).thenReturn(question1);
 
         Question result = javaQuestionService.remove(question1);
 
         assertEquals(question1, result);
-        assertFalse(javaQuestionService.getAll().contains(question1));
-        assertTrue(javaQuestionService.getAll().contains(question2));
-        assertTrue(javaQuestionService.getAll().contains(question3));
+        verify(questionRepository, times(1)).remove(question1);
     }
 
     @Test
     void whenRemoveQuestionNotFound_thenReturnNull() {
-        javaQuestionService.add(question1);
+        when(questionRepository.remove(question2)).thenReturn(null);
 
         Question result = javaQuestionService.remove(question2);
 
         assertNull(result);
-        assertEquals(1, javaQuestionService.getAll().size());
+        verify(questionRepository, times(1)).remove(question2);
     }
 
     @Test
     void whenRemoveQuestionIsNull_thenThrowException() {
         assertThrows(IllegalArgumentException.class, () -> javaQuestionService.remove(null));
+        verify(questionRepository, never()).remove(any());
     }
 
     @Test
     void whenGetAll_thenReturnAllQuestions() {
-        javaQuestionService.add(question1);
-        javaQuestionService.add(question2);
-        javaQuestionService.add(question3);
+        Set<Question> questions = Set.of(question1, question2, question3);
+        when(questionRepository.getAll()).thenReturn(questions);
 
         Collection<Question> result = javaQuestionService.getAll();
 
         assertEquals(3, result.size());
         assertTrue(result.containsAll(List.of(question1, question2, question3)));
+        verify(questionRepository, times(1)).getAll();
     }
 
     @Test
     void whenGetAllWithNoQuestions_thenReturnEmptyCollection() {
+        when(questionRepository.getAll()).thenReturn(Set.of());
+
         Collection<Question> result = javaQuestionService.getAll();
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
+        verify(questionRepository, times(1)).getAll();
     }
 
     @Test
     void whenGetRandomQuestion_thenReturnRandomQuestion() {
-        javaQuestionService.add(question1);
-        javaQuestionService.add(question2);
-        javaQuestionService.add(question3);
+        Set<Question> questions = Set.of(question1, question2, question3);
+        when(questionRepository.getAll()).thenReturn(questions);
 
         Question result = javaQuestionService.getRandomQuestion();
 
         assertNotNull(result);
         assertTrue(List.of(question1, question2, question3).contains(result));
+        verify(questionRepository, atLeastOnce()).getAll();
     }
 
     @Test
     void whenGetRandomQuestionNoQuestions_thenThrowException() {
+        when(questionRepository.getAll()).thenReturn(Set.of());
+
         assertThrows(IllegalStateException.class, () -> javaQuestionService.getRandomQuestion());
+        verify(questionRepository, times(1)).getAll();
     }
 
     @Test
     void whenFindFirst_thenReturnFirstMatchingQuestion() {
-        javaQuestionService.add(question1);
-        javaQuestionService.add(question2);
-        javaQuestionService.add(question3);
+        Set<Question> questions = Set.of(question1, question2, question3);
+        when(questionRepository.getAll()).thenReturn(questions);
 
-        Question result = javaQuestionService.findFirst("Вопрос2");
+        Question result = javaQuestionService.findFirst("QJava2");
 
         assertNotNull(result);
         assertEquals(question2, result);
+        verify(questionRepository, times(1)).getAll();
     }
 
     @Test
     void whenFindFirstNoMatchFound_thenReturnNull() {
-        javaQuestionService.add(question1);
-        javaQuestionService.add(question2);
+        Set<Question> questions = Set.of(question1, question2);
+        when(questionRepository.getAll()).thenReturn(questions);
 
-        Question result = javaQuestionService.findFirst("Java");
+        Question result = javaQuestionService.findFirst("Java6");
 
         assertNull(result);
+        verify(questionRepository, times(1)).getAll();
     }
 
     @ParameterizedTest
@@ -183,32 +206,31 @@ public class JavaQuestionServiceTest {
     @ValueSource(strings = {"", " ", "   "})
     void whenFindFirstIsNullOrIsBlank_thenThrowException(String pattern) {
         assertThrows(IllegalArgumentException.class, () -> javaQuestionService.findFirst(pattern));
+        verify(questionRepository, never()).getAll();
     }
 
     @Test
     void whenFindAll_thenReturnAllMatchingQuestions() {
-        javaQuestionService.add(question1);
-        javaQuestionService.add(question2);
-        javaQuestionService.add(question3);
-        javaQuestionService.add(question4);
+        Set<Question> questions = Set.of(question1, question2, question3, question4);
+        when(questionRepository.getAll()).thenReturn(questions);
 
-        Collection<Question> result = javaQuestionService.findAll("Вопрос2");
+        Collection<Question> result = javaQuestionService.findAll("QJava2");
 
         assertEquals(2, result.size());
         assertTrue(result.containsAll(List.of(question2, question4)));
+        verify(questionRepository, times(1)).getAll();
     }
 
     @Test
     void whenFindAllNoMatchesFound_thenReturnEmptyCollection() {
-        javaQuestionService.add(question1);
-        javaQuestionService.add(question2);
-        javaQuestionService.add(question3);
-        javaQuestionService.add(question4);
+        Set<Question> questions = Set.of(question1, question2, question3, question4);
+        when(questionRepository.getAll()).thenReturn(questions);
 
-        Collection<Question> result = javaQuestionService.findAll("Java");
+        Collection<Question> result = javaQuestionService.findAll("Java6");
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
+        verify(questionRepository, times(1)).getAll();
     }
 
     @ParameterizedTest
@@ -216,6 +238,7 @@ public class JavaQuestionServiceTest {
     @ValueSource(strings = {"", " ", "   "})
     void whenFindAllIsNullOrIsBlank_thenThrowException(String pattern) {
         assertThrows(IllegalArgumentException.class, () -> javaQuestionService.findAll(pattern));
+        verify(questionRepository, never()).getAll();
     }
 
 }
